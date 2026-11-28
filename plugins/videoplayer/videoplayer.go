@@ -13,6 +13,7 @@ package videoplayer
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 
@@ -43,6 +44,8 @@ type State struct {
 	Ready bool
 	// Playing says it plays now, and Ended that it got to the end.
 	Playing, Ended bool
+	// Buffering says it is waiting on the network for the picture to go on.
+	Buffering bool
 	// Position is where it is, and Duration how long the video is.
 	Position, Duration time.Duration
 	// Width and Height are the video's size in pixels.
@@ -56,6 +59,7 @@ type wireState struct {
 	Ready      bool    `json:"ready"`
 	Playing    bool    `json:"playing"`
 	Ended      bool    `json:"ended"`
+	Buffering  bool    `json:"buffering"`
 	PositionMS float64 `json:"positionMs"`
 	DurationMS float64 `json:"durationMs"`
 	Width      int     `json:"width"`
@@ -88,8 +92,12 @@ func New(w *mygo.Window, source string, o Options) (*Player, error) {
 		if json.Unmarshal(data, &s) != nil || s.ID != v.ID {
 			return
 		}
-		st := State{s.Ready, s.Playing, s.Ended, time.Duration(s.PositionMS) * time.Millisecond,
-			time.Duration(s.DurationMS) * time.Millisecond, s.Width, s.Height, s.Error}
+		st := State{
+			Ready: s.Ready, Playing: s.Playing, Ended: s.Ended, Buffering: s.Buffering,
+			Position: time.Duration(s.PositionMS) * time.Millisecond,
+			Duration: time.Duration(s.DurationMS) * time.Millisecond,
+			Width:    s.Width, Height: s.Height, Error: s.Error,
+		}
 		p.mu.Lock()
 		p.state = st
 		list := append([]func(State){}, p.onState...)
@@ -147,6 +155,28 @@ func (p *Player) SetRate(r float64) { p.call("rate", map[string]any{"rate": r}) 
 // SetPanscan fills the view with the video as mpv's panscan does: 0 shows
 // the whole of it, 1 crops what does not fit.
 func (p *Player) SetPanscan(v float64) { p.call("panscan", map[string]any{"value": v}) }
+
+// Thumbnail takes a frame of a video into path as a JPEG at most width pixels
+// wide, with the headers its server asks for. It uses the system's frame
+// reader, for a phone whose build has no ffmpeg. Call it off the main thread.
+func Thumbnail(ctx context.Context, source string, headers map[string]string, at time.Duration, width int, path string) error {
+	args := map[string]any{
+		"source": source, "ms": at.Milliseconds(), "width": width, "path": path,
+	}
+	if len(headers) > 0 {
+		args["headers"] = headers
+	}
+	var r struct {
+		Error string `json:"error"`
+	}
+	if err := mygo.Native(pluginID).Call(ctx, "thumbnail", args, &r); err != nil {
+		return err
+	}
+	if r.Error != "" {
+		return errors.New(r.Error)
+	}
+	return nil
+}
 
 // Destroy stops it and takes its view away.
 func (p *Player) Destroy() {
