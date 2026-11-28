@@ -31,6 +31,10 @@ type Options struct {
 	Loop bool
 	// Muted plays it without sound.
 	Muted bool
+	// Panscan fills the view with the video, cropping what does not fit,
+	// from 0 (the whole video, letterboxed) to 1 (the view full): what
+	// mpv's panscan does.
+	Panscan float64
 }
 
 // State is what a Player tells of its video.
@@ -73,6 +77,7 @@ type Player struct {
 func New(w *mygo.Window, source string, o Options) (*Player, error) {
 	v, err := mygo.NewPluginView(w, "videoplayer", map[string]any{
 		"source": source, "autoPlay": o.AutoPlay, "loop": o.Loop, "muted": o.Muted,
+		"panscan": o.Panscan,
 	})
 	if err != nil {
 		return nil, err
@@ -138,6 +143,10 @@ func (p *Player) SetVolume(v float64) { p.call("volume", map[string]any{"volume"
 
 // SetRate sets how fast it plays: 1 is normal speed.
 func (p *Player) SetRate(r float64) { p.call("rate", map[string]any{"rate": r}) }
+
+// SetPanscan fills the view with the video as mpv's panscan does: 0 shows
+// the whole of it, 1 crops what does not fit.
+func (p *Player) SetPanscan(v float64) { p.call("panscan", map[string]any{"value": v}) }
 
 // Destroy stops it and takes its view away.
 func (p *Player) Destroy() {

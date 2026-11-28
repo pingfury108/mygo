@@ -16,6 +16,7 @@ private class PlayerView(context: Context, val id: Long, args: JSONObject) : Tex
     var ready = false
     var ended = false
     var error = ""
+    var panscan = args.optDouble("panscan", 0.0).toFloat().coerceIn(0f, 1f)
     private val auto = args.optBoolean("autoPlay")
     private val ticks = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -57,17 +58,29 @@ private class PlayerView(context: Context, val id: Long, args: JSONObject) : Tex
         ticks.post(tick)
     }
 
-    /** Shows the video whole in the view, keeping its shape: a texture fills the view. */
+    /**
+     * Shows the video in the view, keeping its shape. Panscan 0 fits the
+     * whole video in the view; 1 fills the view and crops what is over,
+     * as mpv's panscan does.
+     */
     private fun fit() {
         val vw = player.videoWidth.toFloat()
         val vh = player.videoHeight.toFloat()
         if (vw <= 0 || vh <= 0 || width == 0 || height == 0) return
-        val k = minOf(width / vw, height / vh)
+        val contain = minOf(width / vw, height / vh)
+        val cover = maxOf(width / vw, height / vh)
+        val k = contain + (cover - contain) * panscan
         val sx = vw * k / width
         val sy = vh * k / height
         val m = android.graphics.Matrix()
         m.setScale(sx, sy, width / 2f, height / 2f)
         setTransform(m)
+    }
+
+    fun setPanscan(value: Double) {
+        panscan = value.toFloat().coerceIn(0f, 1f)
+        fit()
+        send()
     }
 
     fun send() {
@@ -123,6 +136,7 @@ class VideoPlayerPlugin : MyGoPlugin {
             }
             "volume" -> v.player.setVolume(args.optDouble("volume", 1.0).toFloat(), args.optDouble("volume", 1.0).toFloat())
             "rate" -> if (v.ready) v.player.playbackParams = PlaybackParams().setSpeed(args.optDouble("rate", 1.0).toFloat())
+            "panscan" -> v.setPanscan(args.optDouble("value", 0.0))
             "dispose" -> {
                 v.dispose()
                 views.remove(args.optLong("id"))
