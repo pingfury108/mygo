@@ -91,7 +91,7 @@ private class PlayerView(context: Context, val id: Long, args: JSONObject) : Tex
             ready = true
             buffering = false
             if (auto) {
-                requestFocus()
+                takeAudioFocus()
                 runCatching { it.start() }
             }
             send()
@@ -169,7 +169,7 @@ private class PlayerView(context: Context, val id: Long, args: JSONObject) : Tex
         applyVolume()
     }
 
-    private fun requestFocus() {
+    private fun takeAudioFocus() {
         if (focus != null) return
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(AudioAttributes.Builder()
@@ -200,7 +200,7 @@ private class PlayerView(context: Context, val id: Long, args: JSONObject) : Tex
     fun play() {
         ended = false
         if (!ready) return
-        requestFocus()
+        takeAudioFocus()
         runCatching { player.start() }
         send()
     }
