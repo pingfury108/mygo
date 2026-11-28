@@ -337,6 +337,9 @@ type Android struct {
 	// Splash is the color of the screen the system shows while the app
 	// starts, as "#102030" (default: the theme's).
 	Splash string `json:"splash"`
+	// Cleartext lets the app use plain HTTP, for a LAN WebDAV server and a
+	// loopback stream proxy. Android 9 and later block it by default.
+	Cleartext bool `json:"cleartext"`
 	// ExtractNativeLibs has the installer extract the app's native
 	// libraries to nativeLibraryDir, the one place an app may exec its own
 	// files from: for an executable that ships as lib<name>.so in a native

@@ -241,11 +241,16 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
 	if c.Android.Splash != "" {
 		theme = androidSplashTheme
 	}
+	network := ""
+	if c.Android.Cleartext {
+		network = "\n        android:networkSecurityConfig=\"@xml/mygo_network_security\""
+	}
 	b.WriteString(`    <application
         android:label="${mygoAppName}"
         android:icon="${mygoIcon}"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
+        android:usesCleartextTraffic="` + strconv.FormatBool(c.Android.Cleartext) + `"` + network + `
         android:theme="@style/` + theme + `">
         <activity
             android:name="dev.mygo.MyGoActivity"
@@ -455,6 +460,20 @@ func (t *androidToolchain) gradle(ctx context.Context, c, dc *Config, dir, work,
 	}
 	if dc.Android.Splash != "" {
 		if err := writeAndroidSplash(res, dc.Android.Splash); err != nil {
+			return err
+		}
+	}
+	if dc.Android.Cleartext {
+		if err := writeResFiles(res, map[string]string{
+			filepath.Join("xml", "mygo_network_security.xml"): `<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+`,
+		}); err != nil {
 			return err
 		}
 	}
