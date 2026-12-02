@@ -195,9 +195,12 @@ func (v *videoEngine) advance(c *context, p *VideoPlayer) {
 			}
 		}
 	}
-	// Interval only once loaded: an engine may learn the video's rate as
-	// it loads, which AVFoundation would wait for on the main thread.
-	if v.playing() && !v.held && v.state != media.Loading {
+	// Ask again even while the first picture loads: the frame server of
+	// Media Foundation hands out the first picture only when the video is
+	// asked for one, and a window left idle between the source's events
+	// puts that ask half a second away. Interval may be zero until an
+	// engine knows the video's rate, which askNext ignores.
+	if v.playing() && !v.held {
 		v.askNext(c, p)
 	}
 }
