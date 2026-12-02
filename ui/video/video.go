@@ -37,6 +37,10 @@ import (
 // none. An app may show a GIF in its place.
 var ErrUnsupported = errors.New("video: the system has no media framework that plays video")
 
+// Trace, when set, receives notes on what the system player does and when.
+// It is for finding where a video spends the time before its first frame.
+var Trace = func(format string, args ...any) {}
+
 // source is what a player opens: a URL, or bytes in memory.
 type source struct {
 	url  string

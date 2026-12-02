@@ -240,6 +240,7 @@ func notifyEvent(this, event, param1, param2 uintptr) uintptr {
 // mfEngine plays a video with an IMFMediaEngine.
 type mfEngine struct {
 	id                    uint64
+	created               time.Time
 	engine, ex            uintptr // IMFMediaEngine, IMFMediaEngineEx
 	notify                uintptr // the IMFMediaEngineNotify, CoTaskMemAlloc'd
 	dev, ctx, manager, mt uintptr
@@ -282,7 +283,7 @@ func newEngine(s source) (media.Engine, error) {
 	// have it already, in its own mode, which serves.
 	procCoInitializeEx.Call(0, 2) // COINIT_APARTMENTTHREADED
 
-	e := &mfEngine{id: lastEngine.Add(1), shown: -1}
+	e := &mfEngine{id: lastEngine.Add(1), created: time.Now(), shown: -1}
 	ok := false
 	defer func() {
 		if !ok {
@@ -352,6 +353,7 @@ func newEngine(s source) (media.Engine, error) {
 			return nil, fmt.Errorf("video: cannot open %s: %#x", s.url, uint32(hr))
 		}
 	}
+	Trace("mf: source set after %v", time.Since(e.created))
 	ok = true
 	return e, nil
 }
@@ -396,6 +398,7 @@ func bstr(s string) uintptr {
 // event takes an event of the engine, on a thread of Media Foundation's.
 func (e *mfEngine) event(event uint32, param1 uintptr, param2 uint32) {
 	e.mu.Lock()
+	Trace("mf: event %d state=%v after %v", event, e.state, time.Since(e.created))
 	switch event {
 	case eventError:
 		e.state = media.Failed
@@ -458,6 +461,9 @@ func (e *mfEngine) Frame(time.Time) (media.Picture, bool, bool) {
 		if w > 0 && h > 0 {
 			i := (e.shown + 1) % ringSize
 			if e.transfer(i, int(w), int(h)) {
+				if e.w == 0 {
+					Trace("mf: first picture after %v", time.Since(e.created))
+				}
 				e.shown, changed = i, true
 				e.w, e.h = int(w), int(h)
 				e.mu.Lock()
@@ -629,6 +635,7 @@ func (e *mfEngine) Play() {
 		e.state = media.Ready
 	}
 	e.mu.Unlock()
+	Trace("mf: play after %v", time.Since(e.created))
 	call(e.engine, enginePlay)
 }
 
